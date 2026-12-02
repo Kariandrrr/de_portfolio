@@ -457,13 +457,13 @@ One join chain, one place to fix it.
 
 Each mart answers one question for one audience, and states its grain in its own YAML so the answer cannot drift.
 
-| Mart | Rows | Grain |
-|---|---|---|
-| `mart_sales_by_category` | ~74 | one product category |
+| Mart | Rows   | Grain |
+|---|--------|---|
+| `mart_sales_by_category` | ~74    | one product category |
 | `mart_geo_analytics` | ~4,300 | one (state, city) pair |
 | `mart_seller_performance` | ~3,095 | one seller |
-| `mart_delivery_performance` | ~96,000 | one delivered order item |
-| `mart_review_scores` | ≤ 5 | one delay bucket (`0`, `1-3`, `4-7`, `8+`, `unknown`) |
+| `mart_delivery_performance` | ~110,000 | one delivered order item |
+| `mart_review_scores` | ≤ 5    | one delay bucket (`0`, `1-3`, `4-7`, `8+`, `unknown`) |
 
 The first three existed in the pandas version. The last two exist because the rewrite made them cheap: once the join chain is a model with a documented grain, "delivery performance per item" is a `dateDiff` and a filter, not a new pipeline.
 
@@ -618,7 +618,8 @@ Then the sums, which is where small differences would show up:
 
 A delta of five parts per million is not zero, and I did not wave it away. It traces to two order items whose `order_id` appears in `order_items` but not in `orders` — in the old pipeline those rows were silently dropped by an inner join, in the new one they are handled explicitly. A difference that small, explained, is a sign the reconciliation was done properly. A difference of zero would have meant I was not looking carefully enough.
 
-The two newer marts have nothing to reconcile against: they did not exist in the pandas version, which is the point. `mart_delivery_performance` is instead checked by its tests — 96,000 rows, `(order_id, order_item_id)` unique, `late_days ≥ 0`, `customer_state` in the 27 known values.
+The two newer marts have nothing to reconcile against: they did not exist in the pandas version, which is the point. 
+`mart_delivery_performance` is instead checked by its tests — 110,239 rows, `(order_id, order_item_id)` unique, `late_days ≥ 0`, `customer_state` in the 27 known values.
 
 **And the rewrite found four real bugs**, none of which were visible while the pandas version was "working":
 
@@ -742,7 +743,7 @@ docker exec clickhouse-lakehouse clickhouse-client --password clickhouse --query
 # Row counts, source versus bronze
 docker exec clickhouse-lakehouse clickhouse-client --password clickhouse --query \
   "SELECT 'orders' t, count() FROM raw.orders
-   UNION ALL SELECT 'customers', count() FROM customers FORMAT PrettyCompact"
+   UNION ALL SELECT 'customers', count() FROM raw.customers FORMAT PrettyCompact"
 
 # Run the extraction the way production runs it
 docker compose -f airflow-docker/docker-compose.yaml exec -w /opt/airflow/src \
